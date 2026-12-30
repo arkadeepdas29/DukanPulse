@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FBF8F3">
+  <meta name="description" content="DukanPulse — a calm, editorial cash, stock, and profit ledger for small shops.">
+  <!-- Set the content to a Google OAuth web client ID to enable GIS sign-in. -->
+  <meta name="google-client-id" content="">
+  <title>DukanPulse — Shop pulse</title>
+  <link rel="icon" type="image/png" href="assets/dukanpulse-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="capital/capital.css">
+</head>
+<body>
+  <main class="login-screen" id="login-screen" aria-labelledby="login-title">
+    <section class="login-card">
+      <div class="login-brand-row">
+        <a class="brand" href="#" aria-label="DukanPulse home" data-i18n-aria="ariaBrand">
+          <span class="brand-mark"><img src="assets/dukanpulse-logo.png" alt="DukanPulse logo" class="brand-logo-img"></span>
+          <span class="brand-copy"><strong>DukanPulse</strong><small data-i18n="tagline">Your shop, in the moment.</small></span>
+        </a>
+      </div>
+      <p class="eyebrow" data-i18n="loginEyebrow">RUSH-HOUR SIGN IN</p>
+      <h1 id="login-title" data-i18n="loginTitle">Your stall starts here.</h1>
+      <p class="login-copy" data-i18n="loginCopy">Pick a role and open your shop pulse.</p>
+      <form id="login-form" class="login-form">
+        <label class="login-field">
+          <span data-i18n="loginRole">Choose your role</span>
+          <select id="login-role" name="role">
+            <option value="vendor">Vendor</option>
+            <option value="owner">Owner</option>
+          </select>
+        </label>
+        <button class="gmail-signin-button" id="gmail-signin" type="button">
+          <span class="google-g-mark" aria-hidden="true">G</span>
+          <span data-i18n="continueGmail">Continue with Gmail</span>
+        </button>
+        <p class="gmail-account-status" id="login-account-status" role="status" aria-live="polite" hidden></p>
+        <label class="login-field">
+          <span data-i18n="loginShop">Stall / shop name</span>
+          <input id="login-shop-name" name="shopName" type="text" maxlength="48" required autocomplete="organization">
+        </label>
+        <div id="owner-onboarding-fields">
+          <label class="login-field">
+            <span data-i18n="ownerPasscode">Owner PIN / passcode (optional)</span>
+            <input id="owner-passcode" name="ownerPasscode" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password">
+          </label>
+          <small class="login-pin-hint" data-i18n="ownerPasscodeHint">If set, you’ll need it to update this stall later.</small>
+          <label class="login-field">
+            <span data-i18n="stallLocation">Location / shift note</span>
+            <input id="stall-location" name="locationNote" type="text" maxlength="80" autocomplete="off">
+          </label>
+        </div>
+        <div id="vendor-signin-fields" hidden>
+          <label class="login-field">
+            <span data-i18n="vendorName">Vendor name / ID</span>
+            <input id="vendor-name" name="vendorName" type="text" maxlength="48" autocomplete="name">
+          </label>
+          <label class="login-field">
+            <span data-i18n="joinPin">6-digit Stall Join PIN</span>
+            <input id="vendor-join-pin" name="joinPin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
+          </label>
+          <p id="vendor-pin-helper" class="login-pin-hint" role="status" aria-live="polite"></p>
+        </div>
+        <p id="login-error" class="login-error" role="alert" hidden></p>
+        <button class="login-submit" type="submit"><span id="login-submit-label" data-i18n="createStall">Create stall & generate Join PIN</span></button>
+        <div class="login-divider"><span data-i18n="orTryDemo">OR JUMP RIGHT IN</span></div>
+        <button class="login-demo" id="demo-login" type="button"><span aria-hidden="true">⚡</span><span data-i18n="demoBypass">Create demo stall</span></button>
+        <p class="login-demo-note" data-i18n="demoNote">Creates an Owner demo stall. Vendors still need its Join PIN.</p>
+      </form>
+      <section class="join-pin-confirmation" id="pin-confirmation" aria-labelledby="join-pin-title" hidden>
+        <p class="eyebrow" data-i18n="stallReady">STALL READY</p>
+        <h2 id="join-pin-title" data-i18n="shareJoinPin">Share this Join PIN</h2>
+        <p class="join-pin-stall"><span data-i18n="stallLabel">Stall</span>: <strong id="pending-stall-name"></strong></p>
+        <strong class="join-pin-value" id="pending-join-pin"></strong>
+        <p class="join-pin-note" data-i18n="vendorJoinHelp">Vendors need this PIN and the exact stall name to join.</p>
+        <p class="join-pin-message" id="pending-pin-message" role="status" aria-live="polite"></p>
+        <div class="join-pin-actions">
+          <button class="login-demo" id="copy-pending-pin" type="button" data-i18n="copyPin">Copy PIN</button>
+          <button class="login-demo" id="regenerate-pending-pin" type="button" data-i18n="regeneratePin">Generate another PIN</button>
+        </div>
+        <button class="login-submit" id="continue-owner" type="button" data-i18n="continueWorkspace">Continue to workspace</button>
+      </section>
+      <div class="language-switch login-language" role="group" aria-label="Choose language" data-i18n-aria="ariaLanguage">
+        <button type="button" data-language="en" class="is-selected" aria-pressed="true">EN</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" data-language="hi" aria-pressed="false">HI</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" data-language="bn" aria-pressed="false">BN</button>
+      </div>
+    </section>
+  </main>
+
+  <main class="app-shell" id="app-shell" hidden>
+    <header class="app-header">
+      <a class="brand" href="#" aria-label="DukanPulse home" data-i18n-aria="ariaBrand">
+        <span class="brand-mark"><img src="assets/dukanpulse-logo.png" alt="DukanPulse logo" class="brand-logo-img"></span>
+        <span class="brand-copy"><strong>DukanPulse</strong><small data-i18n="tagline">Your shop, in the moment.</small></span>
+      </a>
+      <div class="header-actions">
+        <span class="account-badge" id="account-badge" hidden></span>
+        <button class="notification-button" id="notification-button" type="button" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notification-drawer" aria-expanded="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg>
+          <span class="notification-count" id="notification-count" hidden></span>
+        </button>
+        <div class="role-select-wrap" id="role-select-wrap">
+          <button class="role-switch" id="role-switch" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="role-options">
+            <span class="role-dot" aria-hidden="true"></span>
+            <span id="role-switch-label">Vendor</span>
+            <span class="role-chevron" aria-hidden="true"></span>
+          </button>
+          <div class="role-menu" id="role-options" role="listbox" aria-label="Shop role" hidden>
+            <button class="role-option" type="button" role="option" data-role="vendor" aria-selected="true" tabindex="-1" data-i18n="roleVendor">Vendor</button>
+            <button class="role-option" type="button" role="option" data-role="owner" aria-selected="false" tabindex="-1" data-i18n="roleOwner">Owner</button>
+          </div>
+        </div>
+        <button class="logout-button" id="logout-button" type="button" aria-label="Logout and switch role" data-i18n-aria="ariaLogout">
+          <span class="logout-icon" aria-hidden="true">↪</span><span class="logout-label" data-i18n="logout">Logout / Switch role</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="offline-banner" id="offline-banner" role="status" hidden>
+      <span aria-hidden="true">◉</span>
+      <span data-i18n="offlineBanner">Offline Mode — Sales saved locally</span>
+    </div>
+
+    <section class="welcome-row" aria-label="Shop status" data-i18n-aria="ariaShopStatus">
+      <div>
+        <p class="eyebrow" data-i18n="todayLabel">TODAY · LUNCH RUSH</p>
+        <h1 data-i18n="greeting">Good afternoon, shopkeeper <span aria-hidden="true">☀</span></h1>
+        <p class="shop-name-display" id="shop-name-display" hidden></p>
+      </div>
+      <button class="connection-pill" id="connection-toggle" type="button" aria-pressed="false">
+        <span class="connection-dot" aria-hidden="true"></span>
+        <span id="connection-label">Online</span>
+      </button>
+    </section>
+
+    <section class="pulse-strip" aria-label="Today's sales at a glance" data-i18n-aria="ariaSalesGlance">
+      <div class="pulse-cell">
+        <span class="pulse-icon cash-icon" aria-hidden="true">₹</span>
+        <span class="pulse-text"><small data-i18n="todaySales">Today’s sales</small><strong id="header-revenue">₹0</strong></span>
+      </div>
+      <span class="pulse-divider" aria-hidden="true"></span>
+      <div class="pulse-cell">
+        <span class="pulse-icon order-icon" aria-hidden="true">↗</span>
+        <span class="pulse-text"><small data-i18n="orders">Orders</small><strong id="header-orders">0</strong></span>
+      </div>
+      <span class="pulse-divider" aria-hidden="true"></span>
+      <div class="pulse-cell">
+        <span class="pulse-icon stock-icon" aria-hidden="true">▤</span>
+        <span class="pulse-text"><small data-i18n="needsAttention">Needs attention</small><strong id="header-attention">0</strong></span>
+      </div>
+    </section>
+
+    <nav class="screen-nav" aria-label="Main navigation" data-i18n-aria="ariaNavigation">
+      <button class="nav-item is-active" type="button" data-screen="counter" aria-current="page">
+        <span aria-hidden="true">⊞</span><span data-i18n="navCounter">Counter</span>
+      </button>
+      <button class="nav-item" type="button" data-screen="stock">
+        <span aria-hidden="true">▤</span><span data-i18n="navStock">Stock</span>
+      </button>
+      <button class="nav-item" type="button" data-screen="summary">
+        <span aria-hidden="true">◫</span><span data-i18n="navSummary">Summary</span>
+      </button>
+      <button class="nav-item" type="button" data-screen="profit">
+        <span aria-hidden="true">↗</span><span data-i18n="navProfit">Profit</span>
+      </button>
+      <a class="nav-item" href="./capital/finance.html"><span aria-hidden="true">₹</span><span data-i18n="navCapital">Capital</span></a>
+    </nav>
+
+    <section class="screen is-visible" id="screen-counter" aria-labelledby="counter-title">
+      <div class="screen-heading">
+        <div>
+          <p class="eyebrow" data-i18n="fastCheckout">FAST CHECKOUT</p>
+          <h2 id="counter-title" data-i18n="counterTitle">Tap to add a sale</h2>
+          <p class="helper-copy" data-i18n="counterHint">One tap records one item. Keep serving!</p>
+        </div>
+        <span class="live-indicator"><span aria-hidden="true"></span><span data-i18n="live">LIVE</span></span>
+      </div>
+
+      <div class="payment-picker" role="group" aria-label="Payment method" data-i18n-aria="ariaPayment">
+        <span data-i18n="payment">PAYMENT</span>
+        <button type="button" class="payment-option is-selected" data-payment="cash" aria-pressed="true">
+          <span aria-hidden="true">₹</span><span data-i18n="cash">Cash</span>
+        </button>
+        <button type="button" class="payment-option" data-payment="upi" aria-pressed="false">
+          <span aria-hidden="true">⌁</span><span data-i18n="upi">UPI</span>
+        </button>
+      </div>
+      <div class="product-grid" id="product-grid" aria-label="Menu items" data-i18n-aria="ariaMenu"></div>
+      <p class="counter-footnote"><span aria-hidden="true">✦</span> <span data-i18n="tapHint">Tap an item to add one sale</span></p>
+      <div class="catalog-actions" role="group" aria-label="Catalog actions">
+        <button class="catalog-add-button" id="add-item-open" type="button"><span aria-hidden="true">＋</span><span data-i18n="addItem">Add Item</span></button>
+        <button class="catalog-remove-button" id="remove-item-toggle" type="button" aria-pressed="false"><span aria-hidden="true">−</span><span data-i18n="removeItem">Remove Item</span></button>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-stock" aria-labelledby="stock-title" hidden>
+      <div class="screen-heading">
+        <div>
+          <p class="eyebrow" data-i18n="stockControl">STOCK CONTROL</p>
+          <h2 id="stock-title" data-i18n="stockTitle">Stock & availability</h2>
+          <p class="helper-copy" data-i18n="stockHint">Know what’s ready before the next order.</p>
+        </div>
+        <span class="inventory-count" id="inventory-count">3 items</span>
+      </div>
+      <div class="stock-legend" aria-label="Stock status">
+        <span class="status-badge status-in"><i></i><span data-i18n="inStock">In Stock</span></span>
+        <span class="status-badge status-low"><i></i><span data-i18n="lowStock">Low Stock</span></span>
+        <span class="status-badge status-out"><i></i><span data-i18n="soldOut">Sold Out</span></span>
+      </div>
+      <div class="stock-list" id="stock-list"></div>
+    </section>
+
+    <section class="screen" id="screen-summary" aria-labelledby="summary-title" hidden>
+      <div class="screen-heading">
+        <div>
+          <p class="eyebrow" data-i18n="liveOverview">LIVE OVERVIEW</p>
+          <h2 id="summary-title" data-i18n="summaryTitle">Cash & stock summary</h2>
+          <p class="helper-copy" data-i18n="summaryHint">A quick look at how your day is going.</p>
+        </div>
+        <span class="summary-date" data-i18n="today">Today</span>
+      </div>
+      <div class="summary-metrics">
+        <article class="metric-card metric-cash">
+          <span class="metric-label"><span aria-hidden="true">₹</span><span data-i18n="cashCollected">Cash collected</span></span>
+          <strong id="summary-cash">₹0</strong>
+          <small data-i18n="cashPayments">Cash payments</small>
+        </article>
+        <article class="metric-card metric-upi">
+          <span class="metric-label"><span aria-hidden="true">⌁</span><span data-i18n="upiCollected">UPI collected</span></span>
+          <strong id="summary-upi">₹0</strong>
+          <small data-i18n="digitalPayments">Digital payments</small>
+        </article>
+        <article class="metric-card metric-orders">
+          <span class="metric-label"><span aria-hidden="true">↗</span><span data-i18n="totalOrders">Total orders</span></span>
+          <strong id="summary-orders">0</strong>
+          <small data-i18n="itemsSold">Items sold today</small>
+        </article>
+      </div>
+      <article class="panel attention-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow" data-i18n="restockSoon">RESTOCK SOON</p><h3 data-i18n="stockAttention">Stock to keep an eye on</h3></div>
+          <span class="attention-count" id="attention-count">0</span>
+        </div>
+        <div id="attention-list" class="attention-list"></div>
+      </article>
+      <article class="panel export-panel">
+        <div class="panel-heading"><div><p class="eyebrow" data-i18n="exportEyebrow">LOCAL REPORTS</p><h3 data-i18n="exportTitle">Export & reorder</h3></div></div>
+        <div class="summary-export-actions">
+          <button class="summary-export-button" id="export-summary-csv" type="button" data-i18n="exportCsv">Download CSV summary</button>
+          <button class="summary-export-button summary-export-button-green" id="copy-reorder-message" type="button" data-i18n="copyReorder">Copy low-stock reorder text</button>
+        </div>
+        <p class="summary-export-disclaimer" data-i18n="exportLocalDisclaimer">Created locally on this device. Nothing is sent to a lender, supplier, or WhatsApp.</p>
+        <p class="summary-export-status" id="export-status" role="status" aria-live="polite"></p>
+      </article>
+      <article class="panel payment-panel">
+        <div class="panel-heading"><div><p class="eyebrow" data-i18n="paymentMix">PAYMENT MIX</p><h3 data-i18n="collectionBreakdown">Collection breakdown</h3></div></div>
+        <div class="payment-bar" aria-label="Cash and UPI payment mix"><span id="cash-bar"></span><span id="upi-bar"></span></div>
+        <div class="payment-key">
+          <span><i class="key-cash"></i><span data-i18n="cash">Cash</span><strong id="mix-cash">₹0</strong></span>
+          <span><i class="key-upi"></i><span data-i18n="upi">UPI</span><strong id="mix-upi">₹0</strong></span>
+        </div>
+      </article>
+    </section>
+
+    <section class="screen" id="screen-profit" aria-labelledby="profit-title" hidden>
+      <div class="screen-heading">
+        <div>
+          <p class="eyebrow" data-i18n="ownerDashboard">OWNER DASHBOARD</p>
+          <h2 id="profit-title" data-i18n="profitTitle">End-of-day profit</h2>
+          <p class="helper-copy" data-i18n="profitHint">A simple estimate based on today’s sales.</p>
+        </div>
+        <span class="owner-chip"><span aria-hidden="true">✦</span><span data-i18n="ownerView">Owner view</span></span>
+      </div>
+      <article class="profit-hero">
+        <div class="profit-orbit" aria-hidden="true">₹</div>
+        <p data-i18n="estimatedNetProfit">ESTIMATED NET PROFIT</p>
+        <strong id="profit-net">₹0</strong>
+        <span data-i18n="afterCosts">Revenue minus estimated item costs</span>
+      </article>
+      <div class="profit-breakdown">
+        <article><span class="breakdown-icon revenue-icon" aria-hidden="true">↗</span><span><small data-i18n="totalRevenue">Total revenue</small><strong id="profit-revenue">₹0</strong></span></article>
+        <article><span class="breakdown-icon cost-icon" aria-hidden="true">−</span><span><small data-i18n="totalCosts">Total costs / expenses</small><strong id="profit-costs">₹0</strong></span></article>
+      </div>
+      <article class="panel top-item-panel">
+        <div class="top-item-symbol" aria-hidden="true">★</div>
+        <div><p class="eyebrow" data-i18n="todaysFavourite">TODAY’S FAVOURITE</p><h3 id="top-item-name">—</h3><p class="top-item-caption"><strong id="top-item-count">0</strong> <span data-i18n="soldToday">sold today</span></p></div>
+        <span class="top-item-rank" aria-hidden="true">#1</span>
+      </article>
+      <article class="panel owner-stall-panel" id="owner-stall-panel" hidden>
+        <div class="panel-heading">
+          <div><p class="eyebrow" data-i18n="stallTeam">STALL TEAM</p><h3 data-i18n="vendorAccess">Vendor access</h3></div>
+          <span class="owner-chip" aria-hidden="true">PIN</span>
+        </div>
+        <p class="owner-stall-name" id="owner-stall-name"></p>
+        <p class="owner-stall-note" id="owner-stall-note"></p>
+        <p class="owner-account" id="owner-account"></p>
+        <div class="owner-join-pin-row">
+          <span data-i18n="joinPin">6-digit Stall Join PIN</span>
+          <strong id="owner-join-pin"></strong>
+        </div>
+        <p class="join-pin-message" id="owner-pin-message" role="status" aria-live="polite"></p>
+        <div class="owner-stall-actions">
+          <button class="catalog-add-button" id="copy-owner-pin" type="button" data-i18n="copyPin">Copy PIN</button>
+          <button class="catalog-remove-button" id="regenerate-owner-pin" type="button" data-i18n="regeneratePin">Regenerate PIN</button>
+        </div>
+      </article>
+      <button class="reset-button" id="reset-day" type="button"><span aria-hidden="true">↻</span><span data-i18n="resetDay">Reset day</span></button>
+      <p class="reset-note" data-i18n="resetNote">This clears today’s sales and restores starting stock.</p>
+    </section>
+
+    <footer class="app-footer">
+      <span><span class="footer-spark" aria-hidden="true">✦</span><span data-i18n="madeForRush">Made for the rush.</span></span>
+      <div class="language-switch" role="group" aria-label="Choose language" data-i18n-aria="ariaLanguage">
+        <button type="button" data-language="en" class="is-selected" aria-pressed="true">EN</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" data-language="hi" aria-pressed="false">HI</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" data-language="bn" aria-pressed="false">BN</button>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="capital-overlay" id="notification-drawer" hidden>
+    <aside class="notification-panel" role="dialog" aria-modal="true" aria-labelledby="notification-title">
+      <div class="notification-heading">
+        <div><p class="eyebrow" data-i18n="notificationsEyebrow">STALL UPDATES</p><h2 id="notification-title" data-i18n="notificationCentre">Notification Centre</h2></div>
+        <button class="capital-close" id="notification-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      </div>
+      <div class="notification-list" id="notification-list" aria-live="polite"></div>
+    </aside>
+  </div>
+  <div class="capital-overlay" id="loan-review-modal" hidden>
+    <section class="capital-modal" role="dialog" aria-modal="true" aria-labelledby="loan-review-title">
+      <button class="capital-close" id="loan-review-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      <p class="eyebrow" data-i18n="ownerReview">OWNER REVIEW</p>
+      <h2 id="loan-review-title" data-i18n="reviewApplication">Review Application</h2>
+      <p class="loan-review-summary" id="loan-review-summary"></p>
+      <label class="capital-field"><span data-i18n="ownerNote">Owner note (optional)</span><textarea id="loan-review-note" rows="3" maxlength="240"></textarea></label>
+      <div class="capital-review-actions">
+        <button class="capital-primary" type="button" data-review-status="approved" data-i18n="approveLoan">Approve</button>
+        <button class="capital-secondary" type="button" data-review-status="changes_requested" data-i18n="requestChanges">Request Changes</button>
+        <button class="capital-danger" type="button" data-review-status="rejected" data-i18n="rejectLoan">Reject</button>
+      </div>
+    </section>
+  </div>
+  <div class="gmail-picker-backdrop" id="gmail-picker" hidden>
+    <section class="gmail-picker-card" role="dialog" aria-modal="true" aria-labelledby="gmail-picker-title">
+      <button class="gmail-picker-close" id="gmail-picker-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      <p class="eyebrow" data-i18n="gmailPickerEyebrow">LOCAL DEMO SIGN-IN</p>
+      <h2 id="gmail-picker-title" data-i18n="gmailPickerTitle">Choose a Gmail account</h2>
+      <p class="gmail-picker-copy" id="gmail-picker-copy" data-i18n="gmailPickerCopy">Pick a demo account or enter a Gmail address. This account is saved only on this device.</p>
+      <div class="gmail-demo-accounts">
+        <button class="gmail-account-option" type="button" data-demo-email="owner@gmail.com">owner@gmail.com <span data-i18n="demoAccount">Demo account</span></button>
+        <button class="gmail-account-option" type="button" data-demo-email="vendor@gmail.com">vendor@gmail.com <span data-i18n="demoAccount">Demo account</span></button>
+      </div>
+      <form id="gmail-picker-form" class="gmail-picker-form">
+        <label class="login-field">
+          <span data-i18n="gmailAddress">Gmail address</span>
+          <input id="gmail-address" type="email" required autocomplete="email" placeholder="you@gmail.com">
+        </label>
+        <p class="gmail-picker-error" id="gmail-picker-error" role="alert" hidden></p>
+        <button class="login-submit" type="submit" data-i18n="useGmail">Use this Gmail</button>
+      </form>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="item-modal" hidden>
+    <form class="modal-card item-modal-card" id="item-form" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+      <button class="modal-close" id="item-modal-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      <p class="eyebrow modal-eyebrow" data-i18n="newItemEyebrow">CATALOG</p>
+      <h2 id="item-modal-title" data-i18n="newItemTitle">Add an item</h2>
+      <div class="item-form-grid">
+        <label class="item-form-field item-form-wide"><span data-i18n="itemNameEn">Name (EN)</span><input name="nameEn" type="text" maxlength="60" required autocomplete="off"></label>
+        <label class="item-form-field"><span data-i18n="itemNameHi">Name (HI, optional)</span><input name="nameHi" type="text" maxlength="60" autocomplete="off"></label>
+        <label class="item-form-field"><span data-i18n="itemNameBn">Name (BN, optional)</span><input name="nameBn" type="text" maxlength="60" autocomplete="off"></label>
+        <label class="item-form-field"><span data-i18n="itemPrice">Price (INR)</span><input name="price" type="number" min="0" max="100000000" step="0.01" required></label>
+        <label class="item-form-field"><span data-i18n="itemCost">Cost Price</span><input name="cost" type="number" min="0" max="100000000" step="0.01" required></label>
+        <label class="item-form-field"><span data-i18n="itemInitialStock">Initial Stock</span><input name="initialStock" type="number" min="0" max="1000000" step="1" required></label>
+        <label class="item-form-field"><span data-i18n="itemIcon">Emoji / Icon</span>
+          <select name="icon">
+            <option>🍛</option><option>🌯</option><option>🥙</option><option>🍱</option><option>🍚</option>
+            <option>🥞</option><option>🥟</option><option>🍲</option><option>🍖</option><option>☕</option>
+            <option>🍋</option><option>🍮</option><option>🥪</option><option>🍰</option><option>🧃</option>
+          </select>
+        </label>
+      </div>
+      <div class="item-form-actions">
+        <button class="modal-secondary" id="item-modal-cancel" type="button" data-i18n="cancel">Cancel</button>
+        <button class="modal-primary" type="submit" data-i18n="saveItem">Save Item</button>
+      </div>
+    </form>
+  </div>
+  <div class="modal-backdrop" id="sold-out-modal" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description">
+      <button class="modal-close" id="modal-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      <div class="modal-illustration" aria-hidden="true"><span>!</span></div>
+      <p class="eyebrow modal-eyebrow" data-i18n="quickHeadsUp">QUICK HEADS-UP</p>
+      <h2 id="modal-title" data-i18n="soldOutTitle">That item just sold out</h2>
+      <p id="modal-description" class="modal-description"><span id="modal-item-name"></span> <span data-i18n="soldOutDescription">has no stock left. What would you like to do?</span></p>
+      <div class="modal-actions">
+        <button class="modal-primary" id="modal-restock" type="button"><span aria-hidden="true">＋</span><span data-i18n="restockFive">Restock (+5)</span></button>
+        <button class="modal-secondary" id="modal-mark" type="button"><span data-i18n="markSoldOut">Mark Sold Out</span><span aria-hidden="true">→</span></button>
+        <button class="modal-cancel" id="modal-cancel" type="button" data-i18n="cancel">Cancel</button>
+      </div>
+    </section>
+  </div>
+  <script src="data.js"></script>
+  <script src="services/firebase-config.js"></script>
+  <script src="services/api.js"></script>
+  <script src="capital/export.js"></script>
+  <script src="capital/capital.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

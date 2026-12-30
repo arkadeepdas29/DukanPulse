@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FBF8F3">
+  <meta name="description" content="DukanPulse Cash, Credit & Working Capital — stall finance tools with local fallback.">
+  <title>DukanPulse — Cash & Loan</title>
+  <link rel="icon" type="image/png" href="../assets/dukanpulse-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./capital.css">
+</head>
+<body>
+  <main class="app-shell capital-shell" id="capital-shell">
+    <header class="app-header">
+      <a class="brand" href="../index.html" aria-label="DukanPulse home" data-i18n-aria="ariaBrand">
+        <span class="brand-mark"><img src="../assets/dukanpulse-logo.png" alt="DukanPulse logo" class="brand-logo-img"></span>
+        <span class="brand-copy"><strong>DukanPulse</strong><small data-i18n="tagline">Your shop, in the moment.</small></span>
+      </a>
+      <div class="header-actions">
+        <span class="account-badge" id="capital-account-badge" hidden></span>
+        <button class="notification-button" id="notification-button" type="button" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notification-drawer" aria-expanded="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg>
+          <span class="notification-count" id="notification-count" hidden></span>
+        </button>
+        <div class="role-select-wrap" id="capital-role-wrap">
+          <button class="role-switch" id="capital-role-switch" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="capital-role-options">
+            <span class="role-dot" aria-hidden="true"></span>
+            <span id="capital-role-label">Vendor</span>
+            <span class="role-chevron" aria-hidden="true"></span>
+          </button>
+          <div class="role-menu" id="capital-role-options" role="listbox" aria-label="Shop role" hidden>
+            <button class="role-option" type="button" role="option" data-role="vendor" aria-selected="true" tabindex="-1" data-i18n="roleVendor">Vendor</button>
+            <button class="role-option" type="button" role="option" data-role="owner" aria-selected="false" tabindex="-1" data-i18n="roleOwner">Owner</button>
+          </div>
+        </div>
+        <button class="logout-button" id="capital-logout" type="button" aria-label="Sign out" data-i18n-aria="ariaLogout">
+          <span class="logout-icon" aria-hidden="true">↪</span><span class="logout-label" data-i18n="logout">Sign out</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="welcome-row">
+      <div>
+        <p class="eyebrow" data-i18n="capitalEyebrow">CASH · CREDIT · WORKING CAPITAL</p>
+        <h1 data-i18n="capitalTitle">Cash, Credit & Working Capital</h1>
+        <p class="shop-name-display" id="capital-shop-name" hidden></p>
+      </div>
+    </section>
+
+    <p class="capital-auth-warning" id="capital-auth-warning" role="alert" hidden>
+      <span data-i18n="capitalSessionRequired">Sign in to a stall before using Capital.</span>
+      <a href="../index.html" data-i18n="signIn">Sign in</a>
+    </p>
+
+    <nav class="screen-nav" aria-label="Main navigation" data-i18n-aria="ariaNavigation">
+      <a class="nav-item" href="../index.html#counter"><span aria-hidden="true">⊞</span><span data-i18n="navCounter">Counter</span></a>
+      <a class="nav-item" href="../index.html#stock"><span aria-hidden="true">▤</span><span data-i18n="navStock">Stock</span></a>
+      <a class="nav-item" href="../index.html#summary"><span aria-hidden="true">◫</span><span data-i18n="navSummary">Summary</span></a>
+      <a class="nav-item" href="../index.html#profit"><span aria-hidden="true">↗</span><span data-i18n="navProfit">Profit</span></a>
+      <a class="nav-item is-active" href="./finance.html" aria-current="page"><span aria-hidden="true">₹</span><span data-i18n="navCapital">Capital</span></a>
+    </nav>
+
+    <section class="capital-page screen is-visible" id="capital-page" aria-labelledby="capital-page-title">
+      <div class="screen-heading">
+        <div>
+          <p class="eyebrow" data-i18n="capitalEyebrow">CASH · CREDIT · WORKING CAPITAL</p>
+          <h2 id="capital-page-title" data-i18n="capitalOverview">Today’s working capital</h2>
+          <p class="helper-copy" data-i18n="capitalHint">Track what’s owed, balance the drawer, and plan for expenses and loan repayments.</p>
+        </div>
+      </div>
+      <div class="capital-summary">
+        <article class="capital-summary-card">
+          <span data-i18n="outstandingCredit">Outstanding credit</span><strong id="capital-outstanding">₹0</strong>
+        </article>
+        <article class="capital-summary-card">
+          <span data-i18n="netToday">Net today</span><strong id="capital-net-today">₹0</strong>
+        </article>
+      </div>
+      <div class="capital-modules">
+        <article class="panel capital-card" aria-labelledby="khata-title">
+          <div class="panel-heading">
+            <div><p class="eyebrow" data-i18n="khataEyebrow">KHATA / UDHAAR</p><h3 id="khata-title" data-i18n="khataTitle">Customer credit ledger</h3></div>
+            <span aria-hidden="true">▤</span>
+          </div>
+          <form id="khata-form" class="capital-form">
+            <label class="capital-field"><span data-i18n="customerName">Customer name</span><input name="name" type="text" maxlength="60" required autocomplete="name"></label>
+            <label class="capital-field"><span data-i18n="phoneOptional">Phone (optional)</span><input name="phone" type="tel" maxlength="24" autocomplete="tel"></label>
+            <label class="capital-field"><span data-i18n="amountRupees">Amount (₹)</span><input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label>
+            <label class="capital-field"><span data-i18n="dueDate">Due date</span><input name="dueDate" type="date" required></label>
+            <button class="capital-primary capital-form-wide" type="submit" data-i18n="addKhata">Add to Khata</button>
+          </form>
+          <div class="capital-ledger-total"><span data-i18n="outstandingCredit">Outstanding credit</span><strong id="khata-outstanding">₹0</strong></div>
+          <div class="capital-record-list" id="khata-list" aria-live="polite"></div>
+        </article>
+
+        <article class="panel capital-card" aria-labelledby="drawer-title">
+          <div class="panel-heading">
+            <div><p class="eyebrow" data-i18n="cashControl">CASH CONTROL</p><h3 id="drawer-title" data-i18n="drawerTitle">Daily cash drawer</h3></div>
+            <span aria-hidden="true">₹</span>
+          </div>
+          <p class="capital-helper" data-i18n="drawerFormula">Expected cash = opening cash + cash sales − cash expenses.</p>
+          <div class="capital-form capital-drawer-form">
+            <label class="capital-field"><span data-i18n="openingCash">Opening cash</span><input id="drawer-opening" type="number" min="0" max="100000000" step="0.01" inputmode="decimal"></label>
+            <div class="capital-expected"><span data-i18n="expectedCash">Expected cash</span><strong id="drawer-expected">₹0</strong></div>
+            <label class="capital-field"><span data-i18n="actualCash">Actual cash</span><input id="drawer-actual" type="number" min="0" max="100000000" step="0.01" inputmode="decimal"></label>
+          </div>
+          <p class="drawer-alert" id="drawer-alert" role="status" aria-live="polite"></p>
+        </article>
+
+        <article class="panel capital-card" aria-labelledby="loan-tracker-title">
+          <div class="panel-heading">
+            <div><p class="eyebrow" data-i18n="loanEyebrow">MICRO-LOAN</p><h3 id="loan-tracker-title" data-i18n="loanTrackerTitle">Working capital tracker</h3></div>
+            <span class="capital-status" id="loan-tracker-status" data-i18n="noActiveLoan">No active loan</span>
+          </div>
+          <div class="loan-balance"><span data-i18n="activeLoanBalance">Active loan balance</span><strong id="loan-balance">₹0</strong></div>
+          <div class="loan-countdown"><span data-i18n="emiCountdown">EMI countdown</span><strong id="loan-countdown" data-i18n="noEmiScheduled">No EMI scheduled</strong></div>
+          <p class="loan-bucket" id="loan-bucket"></p>
+          <form id="loan-tracker-form" class="capital-form" hidden>
+            <label class="capital-field"><span data-i18n="currentBalance">Current loan balance (₹)</span><input name="balance" type="number" min="0" max="100000000" step="0.01" required></label>
+            <label class="capital-field"><span data-i18n="nextEmiDate">Next EMI date</span><input name="emiDate" type="date" required></label>
+            <button class="capital-primary capital-form-wide" type="submit" data-i18n="saveTracker">Save tracker</button>
+          </form>
+          <button class="capital-secondary" id="capital-owner-apply" type="button" data-i18n="applyForLoan" hidden>Apply for a Loan</button>
+          <button class="capital-secondary" id="capital-vendor-request" type="button" data-i18n="requestLoan" hidden>Request to Apply for a Loan</button>
+          <p class="application-status" id="vendor-loan-status" role="status" aria-live="polite" hidden></p>
+          <p class="capital-helper" id="owner-application-status" hidden></p>
+          <p class="capital-disclaimer" data-i18n="capitalDisclaimer">Applications and balances are saved locally for tracking; no lender approval or disbursement is connected.</p>
+        </article>
+
+        <article class="panel capital-card" aria-labelledby="expense-title">
+          <div class="panel-heading">
+            <div><p class="eyebrow" data-i18n="expenseEyebrow">EXPENSES & WASTAGE</p><h3 id="expense-title" data-i18n="expenseTitle">Tag today’s costs</h3></div>
+            <span aria-hidden="true">−</span>
+          </div>
+          <form id="expense-form" class="capital-form">
+            <label class="capital-field"><span data-i18n="expenseCategory">Category</span>
+              <select name="category" required>
+                <option value="gas" data-i18n="expenseGas">Gas</option>
+                <option value="packaging" data-i18n="expensePackaging">Packaging</option>
+                <option value="oil" data-i18n="expenseOil">Oil</option>
+                <option value="wastage" data-i18n="expenseWastage">Unsold / spoiled food</option>
+              </select>
+            </label>
+            <label class="capital-field"><span data-i18n="amountRupees">Amount (₹)</span><input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label>
+            <label class="capital-field"><span data-i18n="paidFrom">Paid from</span>
+              <select name="payment" required><option value="cash" data-i18n="cash">Cash</option><option value="upi" data-i18n="upi">UPI</option></select>
+            </label>
+            <label class="capital-field"><span data-i18n="expenseNote">Note (optional)</span><input name="note" type="text" maxlength="80"></label>
+            <button class="capital-primary capital-form-wide" type="submit" data-i18n="logExpense">Log expense</button>
+          </form>
+          <div class="capital-record-list" id="expense-list" aria-live="polite"></div>
+        </article>
+      </div>
+      <section class="panel capital-card" aria-labelledby="capital-export-title">
+        <div class="panel-heading"><div><p class="eyebrow" data-i18n="exportEyebrow">LOCAL REPORTS</p><h3 id="capital-export-title" data-i18n="exportTitle">Export & reorder</h3></div></div>
+        <div class="export-actions">
+          <button class="capital-button" id="export-summary-csv" type="button" data-i18n="exportCsv">Download CSV summary</button>
+          <button class="capital-button capital-button-green" id="copy-reorder-message" type="button" data-i18n="copyReorder">Copy low-stock reorder text</button>
+        </div>
+        <p class="export-disclaimer" data-i18n="exportLocalDisclaimer">Created locally on this device. Nothing is sent to a lender, supplier, or WhatsApp.</p>
+        <p class="export-status" id="export-status" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
+    <footer class="app-footer">
+      <span><span class="footer-spark" aria-hidden="true">✦</span><span data-i18n="madeForRush">Made for the rush.</span></span>
+      <div class="language-switch" role="group" aria-label="Choose language" data-i18n-aria="ariaLanguage">
+        <button type="button" data-language="en" aria-pressed="false">EN</button>
+        <span aria-hidden="true">·</span><button type="button" data-language="hi" aria-pressed="false">HI</button>
+        <span aria-hidden="true">·</span><button type="button" data-language="bn" aria-pressed="false">BN</button>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast" id="capital-toast" role="status" aria-live="polite"></div>
+  <div class="capital-overlay" id="notification-drawer" hidden>
+    <aside class="notification-panel" role="dialog" aria-modal="true" aria-labelledby="notification-title">
+      <div class="notification-heading">
+        <div><p class="eyebrow" data-i18n="notificationsEyebrow">STALL UPDATES</p><h2 id="notification-title" data-i18n="notificationCentre">Notification Centre</h2></div>
+        <button class="capital-close" id="notification-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      </div>
+      <div class="notification-list" id="notification-list" aria-live="polite"></div>
+    </aside>
+  </div>
+  <div class="capital-overlay" id="loan-application-modal" hidden>
+    <form class="capital-modal" id="loan-application-form" role="dialog" aria-modal="true" aria-labelledby="loan-application-title">
+      <button class="capital-close" id="loan-application-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      <p class="eyebrow" data-i18n="loanEyebrow">MICRO-LOAN</p>
+      <h2 id="loan-application-title" data-i18n="requestLoan">Request to Apply for a Loan</h2>
+      <p class="capital-helper" id="loan-application-context"></p>
+      <div class="capital-form capital-modal-fields">
+        <label class="capital-field"><span data-i18n="requestedAmount">Requested amount (₹)</span><input name="amount" type="number" min="1" max="100000000" step="1" required></label>
+        <label class="capital-field"><span data-i18n="purposeReason">Purpose / reason</span><input name="purpose" type="text" maxlength="120" required></label>
+        <label class="capital-field"><span data-i18n="repaymentWindow">Preferred repayment window</span>
+          <select name="repaymentDays" required>
+            <option value="30" data-i18n="days30">30 days</option><option value="60" data-i18n="days60">60 days</option><option value="90" data-i18n="days90">90 days</option>
+          </select>
+        </label>
+        <label class="capital-field"><span data-i18n="vendorNote">Vendor note (optional)</span><textarea name="note" rows="3" maxlength="240"></textarea></label>
+      </div>
+      <p class="capital-form-error" id="loan-application-error" role="alert" hidden></p>
+      <div class="capital-modal-actions">
+        <button class="capital-secondary" id="loan-application-cancel" type="button" data-i18n="cancel">Cancel</button>
+        <button class="capital-primary" type="submit" data-i18n="submitApplication">Submit application</button>
+      </div>
+    </form>
+  </div>
+  <div class="capital-overlay" id="loan-review-modal" hidden>
+    <section class="capital-modal" role="dialog" aria-modal="true" aria-labelledby="loan-review-title">
+      <button class="capital-close" id="loan-review-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      <p class="eyebrow" data-i18n="ownerReview">OWNER REVIEW</p>
+      <h2 id="loan-review-title" data-i18n="reviewApplication">Review Application</h2>
+      <p id="loan-review-summary"></p>
+      <label class="capital-field"><span data-i18n="ownerNote">Owner note (optional)</span><textarea id="loan-review-note" rows="3" maxlength="240"></textarea></label>
+      <div class="capital-review-actions">
+        <button class="capital-primary" type="button" data-review-status="approved" data-i18n="approveLoan">Approve</button>
+        <button class="capital-secondary" type="button" data-review-status="changes_requested" data-i18n="requestChanges">Request Changes</button>
+        <button class="capital-danger" type="button" data-review-status="rejected" data-i18n="rejectLoan">Reject</button>
+      </div>
+    </section>
+  </div>
+  <script src="../data.js"></script>
+  <script src="../services/firebase-config.js"></script>
+  <script src="../services/api.js"></script>
+  <script src="./export.js"></script>
+  <script src="./capital.js"></script>
+</body>
+</html>

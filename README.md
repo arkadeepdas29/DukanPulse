@@ -7,6 +7,7 @@ Editorial stall operations and working-capital workspace built by **Team HackVer
 - **Firebase Integration (`dukanpulse`):** Google Sign-In (`services/api.js` with timeout/COOP fallback handling) and Cloud Firestore (`asia-south1`) persistence, with local fallback support.
 - **Multilingual UI:** Language switching across English (`EN`), Hindi (`HI`), and Bengali (`BN`) with XSS-safe DOM rendering.
 - **Editorial Workspace & `capital/` Module:** Stall tracking UI (`index.html`, `script.js`, `style.css`) paired with working-capital views and loan-request/review flows (`capital/finance.html`, `capital/capital.js`).
+- **Wastage Tagging:** Stall-scoped spoilage, unsold, damaged, and other loss logs persist through Firestore or the local fallback and reduce net profit.
 - **CSV Export:** Export support via `capital/export.js`.
 
 ## Project Structure
@@ -21,7 +22,6 @@ Editorial stall operations and working-capital workspace built by **Team HackVer
 3. Add `127.0.0.1` and `localhost` under Firebase Authentication → Settings → Authorized domains.
 
 ## Remaining Roadmap
-- **Category 1 (Survival Layer):** Expense & Wastage Tagging, Khata / Udhaar Ledger, and Daily Cash Drawer Reconciliation.
 - **Next Phases:** Combo/split-bill shortcuts, Z-Report & audit logs, supplier reorder lists, and role-scoped Firestore Security Rules.
 - **Deployment:** Add the production `.vercel.app` domain to Firebase Authorized domains and run a final live smoke test.
 

@@ -23,6 +23,8 @@ stall writes, item/sales/capital data, and loan reviews to authorized members
 and owners; never rely on the JavaScript `OWNER_ONLY` checks alone. The
 six-digit stall PIN is a join convenience, not an authentication factor. The
 optional four-digit Owner passcode digest is not production authentication.
+Wastage logs are stall-scoped records in `expenses`; their `actorRole` field is
+audit metadata, not a replacement for membership checks in Firestore rules.
 
 Local fallback uses these localStorage keys:
 

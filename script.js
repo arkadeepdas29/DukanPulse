@@ -32,6 +32,7 @@
   let stallProfiles = [];
   let activeSession = null;
   let selectedAccount = null;
+  let authNeedsSignIn = false;
 
   function isGmailAddress(email) {
     return /^[^\s@]+@gmail\.com$/i.test(String(email || "").trim());
@@ -189,7 +190,12 @@
         activeSession = null;
       }
       selectedAccount = activeSession
-        ? { email: activeSession.email, name: activeSession.accountName || "" }
+        ? {
+          email: activeSession.email,
+          name: activeSession.accountName || "",
+          uid: activeSession.uid,
+          provider: activeSession.provider
+        }
         : selectedAccount;
       state.role = activeSession ? activeSession.role : "vendor";
       state.shopName = activeSession ? activeSession.shopName : "";
@@ -236,10 +242,10 @@
 
   function updateGmailStatus() {
     const status = $("#login-account-status");
-    status.hidden = !selectedAccount;
+    status.hidden = !selectedAccount && !authNeedsSignIn;
     status.textContent = selectedAccount
       ? `${t("gmailSignedIn")}: ${selectedAccount.email}`
-      : "";
+      : authNeedsSignIn ? t("signInRequired") : "";
   }
 
   function updateVendorPinHelper() {
@@ -475,6 +481,7 @@
     $("#summary-cash").textContent = formatRupees(metrics.cash);
     $("#summary-upi").textContent = formatRupees(metrics.upi);
     $("#summary-orders").textContent = metrics.orders;
+    $("#summary-net").textContent = formatRupees(metrics.revenue - metrics.costs);
     $("#mix-cash").textContent = formatRupees(metrics.cash);
     $("#mix-upi").textContent = formatRupees(metrics.upi);
     const collected = metrics.cash + metrics.upi;
@@ -589,8 +596,11 @@
   async function acceptGmailAccount(account) {
     selectedAccount = {
       email: account.email,
-      name: account.name
+      name: account.name,
+      uid: account.uid,
+      provider: account.provider
     };
+    authNeedsSignIn = false;
     const shouldCreateDemo = pendingDemoSetup;
     $("#gmail-picker").hidden = true;
     pendingDemoSetup = false;
@@ -1084,8 +1094,14 @@
       activeSession = await window.DukanPulseApi.restoreSession();
       stallProfiles = await window.DukanPulseApi.getStalls();
       selectedAccount = activeSession
-        ? { email: activeSession.email, name: activeSession.accountName || "" }
+        ? {
+          email: activeSession.email,
+          name: activeSession.accountName || "",
+          uid: activeSession.uid,
+          provider: activeSession.provider
+        }
         : await window.DukanPulseApi.getSignedInAccount();
+      authNeedsSignIn = !activeSession && !selectedAccount;
       state.language = await window.DukanPulseApi.getLanguage();
       const savedState = await window.DukanPulseApi.getAppState();
       applyAppSnapshot(savedState);
@@ -1115,6 +1131,40 @@
       } else {
         showToast(detail);
       }
+    }
+  }
+
+  async function handleAuthStateChange() {
+    try {
+      const account = await window.DukanPulseApi.getSignedInAccount();
+      if (account) {
+        if (activeSession && activeSession.provider === "firebase" &&
+            activeSession.uid !== account.uid) {
+          activeSession = null;
+        }
+        selectedAccount = account;
+        authNeedsSignIn = false;
+        const restored = await window.DukanPulseApi.restoreSession();
+        if (restored) activeSession = restored;
+        else if (activeSession && activeSession.provider === "firebase") activeSession = null;
+      } else if ((activeSession && activeSession.provider === "firebase") ||
+          (selectedAccount && selectedAccount.provider === "firebase")) {
+        activeSession = null;
+        selectedAccount = null;
+        pendingOwnerSession = null;
+        authNeedsSignIn = true;
+      } else if (!activeSession) {
+        selectedAccount = null;
+        authNeedsSignIn = true;
+      }
+      state.role = activeSession ? activeSession.role : "vendor";
+      state.shopName = activeSession ? activeSession.shopName : "";
+      state.stallId = activeSession ? activeSession.stallId : "";
+      state.vendorName = activeSession ? activeSession.vendorName || "" : "";
+      if (!activeSession) state.screen = "counter";
+      render();
+    } catch (error) {
+      showToast(window.DukanPulseApi.reportError("auth_restore", error));
     }
   }
 
@@ -1259,5 +1309,6 @@
       showToast(detail);
     }
   });
+  window.addEventListener("dukanpulse:authstatechange", handleAuthStateChange);
   initialize();
 })();

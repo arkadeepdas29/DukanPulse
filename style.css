@@ -142,6 +142,8 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 .product-out { position: absolute; inset: 7px 7px auto auto; border-radius: 20px; padding: 4px 5px; color: #a94b43; background: #fdebe7; font-size: 7px; font-weight: 800; }
 .counter-footnote { margin: 12px 0 1px; color: #89958d; font-size: 9px; text-align: center; }
 .counter-footnote span:first-child { color: #ddaa4e; }
+.wastage-trigger { min-height: 31px; margin: 8px auto 0; padding: 5px 11px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #e9eee9; border-radius: 999px; color: #718077; background: #fff; font-size: 9px; font-weight: 700; cursor: pointer; transition: .18s ease; }
+.wastage-trigger:hover { border-color: #acd3b7; background: #f1f8f2; }
 .catalog-actions { margin-top: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .catalog-actions button { min-height: 37px; display: inline-flex; justify-content: center; align-items: center; gap: 6px; border: 1px solid #dcebe0; border-radius: 9px; color: #28724d; background: #f1f8f2; font-size: 10px; font-weight: 800; cursor: pointer; }
 .catalog-actions button:hover { background: #e5f2e8; }
@@ -491,6 +493,16 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 }
 
 :root[data-theme="market"] .counter-footnote { color: #59634d; font-weight: 700; }
+:root[data-theme="market"] .wastage-trigger {
+  min-height: 36px;
+  border: 2px solid #18251d;
+  border-radius: 9px;
+  color: #18251d;
+  background: #fff4c2;
+  box-shadow: 2px 2px 0 #18251d;
+  font-weight: 900;
+}
+:root[data-theme="market"] .wastage-trigger:hover { background: #d8ff73; }
 :root[data-theme="market"] .catalog-actions button {
   min-height: 40px;
   border: 2px solid #18251d;
@@ -1428,6 +1440,16 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 :root[data-theme="luxury"] .product-out { color: #fffdfa; background: #8c4838; }
 :root[data-theme="luxury"] .counter-footnote { color: #777168; }
 :root[data-theme="luxury"] .counter-footnote span:first-child { color: #9A7B4F; }
+:root[data-theme="luxury"] .wastage-trigger {
+  border-color: rgba(24, 21, 18, .14);
+  color: #777168;
+  background: #fffdfa;
+  font: 600 9px/1.2 "Plus Jakarta Sans", "Inter", sans-serif;
+}
+:root[data-theme="luxury"] .wastage-trigger:hover {
+  border-color: #9A7B4F;
+  background: #f7f3eb;
+}
 :root[data-theme="luxury"] .catalog-actions button,
 :root[data-theme="luxury"] .restock-button {
   min-height: 38px;

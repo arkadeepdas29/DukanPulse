@@ -119,7 +119,7 @@
   function getTodayAdjustments(stallId) {
     const data = getCapitalData(stallId);
     const paidKhataToday = data.khata.filter((entry) => entry.status === "paid" && isToday(entry.paidAt));
-    const expensesToday = data.expenses.filter((expense) => isToday(expense.at));
+    const expensesToday = data.expenses.filter((expense) => isToday(expense.at ?? expense.createdAt));
     return {
       cash: paidKhataToday.filter((entry) => entry.payment === "cash")
         .reduce((sum, entry) => sum + Number(entry.amount || 0), 0),
@@ -229,6 +229,8 @@
     financeSession = loadSession();
     const warning = $("#capital-auth-warning");
     warning.hidden = Boolean(financeSession);
+    $("[data-i18n='capitalSessionRequired']", warning).textContent =
+      financeSession ? t("capitalSessionRequired") : t("signInRequired");
     $("#capital-account-badge").hidden = !financeSession || !financeSession.email;
     $("#capital-account-badge").textContent = financeSession ? financeSession.email : "";
     $("#capital-role-wrap").hidden = !financeSession;
@@ -387,20 +389,66 @@
     }
   }
 
+  function getWastageItems() {
+    const deletedIds = new Set(Array.isArray(appStateCache.deletedItemIds) ? appStateCache.deletedItemIds : []);
+    const customItems = Array.isArray(appStateCache.customItems) ? appStateCache.customItems : [];
+    return [
+      ...DUKAN_DATA.items.filter((item) => !deletedIds.has(item.id)),
+      ...customItems
+    ].filter((item) => item && typeof item.id === "string" && item.names);
+  }
+
+  function wastageItemName(itemId) {
+    const item = getWastageItems().find((entry) => entry.id === itemId);
+    return item ? item.names[currentLanguage] || item.names.en || item.id : itemId;
+  }
+
+  function renderWastageItemOptions() {
+    const select = $("#wastage-item");
+    if (!select) return;
+    const selectedId = select.value;
+    const placeholder = makeElement("option", "", t("wastageNoItem"));
+    placeholder.value = "";
+    select.replaceChildren(placeholder);
+    getWastageItems().forEach((item) => {
+      const names = item.names || {};
+      const option = makeElement("option", "", names[currentLanguage] || names.en || item.id);
+      option.value = item.id;
+      select.append(option);
+    });
+    if ([...select.options].some((option) => option.value === selectedId)) select.value = selectedId;
+  }
+
   function renderExpenses(expenses) {
     const list = $("#expense-list");
     list.replaceChildren();
-    const sorted = expenses.slice().sort((a, b) => Number(b.at) - Number(a.at));
+    const sorted = expenses.slice().sort((a, b) =>
+      Number(b.at ?? b.createdAt) - Number(a.at ?? a.createdAt));
     if (!sorted.length) list.append(makeElement("p", "capital-empty", t("expenseEmpty")));
     sorted.forEach((expense) => {
       const row = makeElement("article", "capital-record");
       const top = makeElement("div", "capital-record-top");
-      const categoryKey = `expense${expense.category.charAt(0).toUpperCase()}${expense.category.slice(1)}`;
+      const category = String(expense.category || "");
+      const categoryKey = `${expense.type === "wastage" ? "wastage" : "expense"}${category.charAt(0).toUpperCase()}${category.slice(1)}`;
+      const categoryLabel = t(expense.type === "wastage" && !category
+        ? "wastageOther" : categoryKey);
       top.append(
-        makeElement("div", "capital-record-name", `${t(categoryKey)}${expense.note ? ` · ${expense.note}` : ""}`),
+        makeElement("div", "capital-record-name", `${categoryLabel}${expense.note ? ` · ${expense.note}` : ""}`),
         makeElement("strong", "capital-record-amount", formatRupees(expense.amount))
       );
-      row.append(top, makeElement("div", "capital-record-detail", t(expense.payment)));
+      if (expense.type === "wastage") {
+        const details = [];
+        if (expense.itemId) details.push(wastageItemName(expense.itemId));
+        if (expense.quantity !== undefined && expense.quantity !== null && expense.quantity !== "") {
+          details.push(interpolate("wastageQuantityValue", { quantity: expense.quantity }));
+        }
+        if (expense.actorRole === "owner" || expense.actorRole === "vendor") {
+          details.push(t(expense.actorRole === "owner" ? "roleOwner" : "roleVendor"));
+        }
+        row.append(top, makeElement("div", "capital-record-detail", details.join(" · ")));
+      } else {
+        row.append(top, makeElement("div", "capital-record-detail", t(expense.payment)));
+      }
       list.append(row);
     });
   }
@@ -743,6 +791,81 @@
     if (selector === "#loan-review-modal") reviewingRequestId = null;
   }
 
+  function closeWastageModal(restoreFocus) {
+    const modal = $("#wastage-modal");
+    if (modal) modal.hidden = true;
+    if (restoreFocus && $("#wastage-open")) $("#wastage-open").focus();
+  }
+
+  async function openWastageModal() {
+    if (!financeSession) {
+      try {
+        await refreshSharedUi(false);
+      } catch (error) {
+        showToast(window.DukanPulseApi.reportError("capital_refresh", error));
+        return;
+      }
+    }
+    if (!financeSession) return showToast(t("capitalSessionRequired"));
+    renderWastageItemOptions();
+    const form = $("#wastage-form");
+    form.reset();
+    $("#wastage-modal").hidden = false;
+    form.querySelector("[name='category']").focus();
+  }
+
+  async function submitWastage(event) {
+    event.preventDefault();
+    if (!financeSession) return showToast(t("capitalSessionRequired"));
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const values = new FormData(form);
+    const category = String(values.get("category") || "");
+    const itemId = String(values.get("itemId") || "");
+    const quantityText = String(values.get("quantity") || "").trim();
+    const quantity = quantityText ? Number(quantityText) : undefined;
+    const amount = Number(values.get("amount"));
+    const note = String(values.get("note") || "").trim();
+    const item = itemId && getWastageItems().find((entry) => entry.id === itemId);
+    if (!["spoilage", "unsold", "damaged", "other"].includes(category) ||
+        (itemId && !item) || !Number.isFinite(amount) || amount < 0 ||
+        amount > MAX_CURRENCY_AMOUNT ||
+        (quantity !== undefined && (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000)) ||
+        note.length > 160) {
+      return showToast(t("capitalInputInvalid"));
+    }
+    const entry = { category, amount, note };
+    if (item) entry.itemId = item.id;
+    if (quantity !== undefined) entry.quantity = quantity;
+    const submitButton = form.querySelector("button[type='submit']");
+    try {
+      await withBusyButton(submitButton, "saving", async () => {
+        await window.DukanPulseApi.recordWastage(entry);
+        form.reset();
+        closeWastageModal(true);
+        showToast(t("wastageSaved"));
+        refreshSharedUi(true).catch((error) => {
+          showToast(window.DukanPulseApi.reportError("wastage_refresh", error));
+        });
+      });
+    } catch (error) {
+      showToast(window.DukanPulseApi.reportError("wastage_write", error));
+    }
+  }
+
+  function initializeWastage() {
+    const trigger = $("#wastage-open");
+    if (!trigger) return;
+    const modal = $("#wastage-modal");
+    trigger.addEventListener("click", openWastageModal);
+    $("#wastage-form").addEventListener("submit", submitWastage);
+    $("#wastage-close").addEventListener("click", () => closeWastageModal(true));
+    $("#wastage-cancel").addEventListener("click", () => closeWastageModal(true));
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeWastageModal(true);
+    });
+  }
+
   async function openNotificationCentre() {
     const drawer = $("#notification-drawer");
     if (!drawer) return;
@@ -821,6 +944,7 @@
 
   function initializeFinance() {
     applyTranslations();
+    initializeWastage();
     if (!hasFinancePage) return;
     $("#khata-form").addEventListener("submit", submitKhata);
     $("#expense-form").addEventListener("submit", submitExpense);
@@ -894,8 +1018,10 @@
     if ($("#notification-drawer") && !$("#notification-drawer").hidden) closeNotificationCentre(true);
     if ($("#loan-application-modal") && !$("#loan-application-modal").hidden) closeOverlay("#loan-application-modal");
     if ($("#loan-review-modal") && !$("#loan-review-modal").hidden) closeOverlay("#loan-review-modal");
+    if ($("#wastage-modal") && !$("#wastage-modal").hidden) closeWastageModal(true);
   });
   window.addEventListener("storage", onStorageChange);
+  window.addEventListener("dukanpulse:authstatechange", onStorageChange);
   window.addEventListener("dukanpulse:languagechange", async () => {
     currentLanguage = await window.DukanPulseApi.getLanguage();
     applyTranslations();

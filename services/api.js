@@ -15,6 +15,7 @@
   const operationTimeoutMs = 9000;
   const popupTimeoutMs = 25000;
   const authTimeoutMs = 30000;
+  const wastageCategories = new Set(["spoilage", "unsold", "damaged", "other"]);
   const googleClientMeta = document.querySelector('meta[name="google-client-id"]');
   const googleClientId = googleClientMeta ? googleClientMeta.content.trim() : "";
   let googleTokenClient = null;
@@ -167,12 +168,18 @@
       stallId: profile.id,
       vendorName: saved.role === "vendor" ? saved.vendorName.trim() : "",
       email: saved.email.trim().toLowerCase(),
-      accountName: typeof saved.accountName === "string" ? saved.accountName.trim() : ""
+      accountName: typeof saved.accountName === "string" ? saved.accountName.trim() : "",
+      provider: saved.provider === "local-demo" ? "local-demo" : "local"
     };
   }
 
   function getCurrentSession() {
     return validSession(readJson(keys.auth, null), readStalls());
+  }
+
+  function isLocalDemoSession() {
+    const session = getCurrentSession();
+    return Boolean(session && session.provider === "local-demo");
   }
 
   function requireOwner(stallId) {
@@ -224,11 +231,47 @@
       localDateKey(new Date(Number(timestamp))) === localDateKey();
   }
 
+  function createWastageRecord(input, session) {
+    if (!input || typeof input !== "object" || !wastageCategories.has(input.category) ||
+        !["number", "string"].includes(typeof input.amount) ||
+        input.amount === null || input.amount === undefined || String(input.amount).trim() === "") {
+      throw apiError("WASTAGE_INPUT_INVALID");
+    }
+    const amount = Number(input.amount);
+    const hasQuantity = input.quantity !== "" && input.quantity !== null && input.quantity !== undefined;
+    if (hasQuantity && !["number", "string"].includes(typeof input.quantity)) {
+      throw apiError("WASTAGE_INPUT_INVALID");
+    }
+    const quantity = hasQuantity ? Number(input.quantity) : null;
+    const itemId = String(input.itemId || "").trim();
+    const note = String(input.note || "").trim();
+    if (!Number.isFinite(amount) || amount < 0 || amount > maxAmount ||
+        (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0 || quantity > maxStock)) ||
+        (itemId && !/^[a-z0-9-]+$/.test(itemId)) || note.length > 160 ||
+        !session || !["owner", "vendor"].includes(session.role) || !session.stallId) {
+      throw apiError("WASTAGE_INPUT_INVALID");
+    }
+    const createdAt = Date.now();
+    return {
+      id: `${createdAt}-${Math.random().toString(36).slice(2, 8)}`,
+      type: "wastage",
+      category: input.category,
+      ...(itemId ? { itemId } : {}),
+      ...(quantity !== null ? { quantity } : {}),
+      amount,
+      note,
+      actorRole: session.role,
+      createdAt,
+      at: createdAt,
+      stallId: session.stallId
+    };
+  }
+
   function getCapitalAdjustments(data) {
     const khata = Array.isArray(data.khata) ? data.khata : [];
     const expenses = Array.isArray(data.expenses) ? data.expenses : [];
     const paid = khata.filter((entry) => entry && entry.status === "paid" && isToday(entry.paidAt));
-    const todayExpenses = expenses.filter((entry) => entry && isToday(entry.at));
+    const todayExpenses = expenses.filter((entry) => entry && isToday(entry.at ?? entry.createdAt));
     return {
       cash: paid.filter((entry) => entry.payment === "cash").reduce((sum, entry) => sum + Number(entry.amount || 0), 0),
       upi: paid.filter((entry) => entry.payment === "upi").reduce((sum, entry) => sum + Number(entry.amount || 0), 0),
@@ -394,7 +437,8 @@
           stallId: profile.id,
           vendorName: "",
           email: normalizedEmail,
-          accountName: profile.ownerName
+          accountName: profile.ownerName,
+          provider: account && account.provider === "local-demo" ? "local-demo" : "local"
         }
       };
     },
@@ -416,7 +460,8 @@
         stallId: stall.id,
         vendorName: name,
         email,
-        accountName: String(account.name || "").trim()
+        accountName: String(account.name || "").trim(),
+        provider: account && account.provider === "local-demo" ? "local-demo" : "local"
       };
     },
 
@@ -548,6 +593,22 @@
       return writeJson(keys.capital, store);
     },
 
+    async recordWastage(input) {
+      const session = getCurrentSession();
+      if (!session) throw apiError("SESSION_REQUIRED");
+      const record = createWastageRecord(input, session);
+      const store = readCapitalStore();
+      const data = store[session.stallId] && typeof store[session.stallId] === "object" &&
+        !Array.isArray(store[session.stallId])
+        ? store[session.stallId]
+        : { khata: [], expenses: [], drawers: {}, loanTracker: null, ownerApplication: null };
+      data.expenses = Array.isArray(data.expenses) ? data.expenses : [];
+      data.expenses.push(record);
+      store[session.stallId] = data;
+      writeJson(keys.capital, store);
+      return clone(record);
+    },
+
     async getLoanRequests(stallId) {
       return clone(readLoanRequests(stallId));
     },
@@ -653,7 +714,6 @@
     /^AIza[0-9A-Za-z_-]{30,}$/.test(firebaseConfig.apiKey) &&
     /^\d+:\d+:(web|ios|android):[0-9a-f]+$/i.test(firebaseConfig.appId));
   let firebase = null;
-  let firebaseUser = null;
   let firebaseRedirectResult = Promise.resolve(null);
   let firebaseRedirectError = null;
   let firebaseAuthReadyResolve;
@@ -691,14 +751,16 @@
       const db = firestoreSdk.getFirestore(app);
       firebase = { appSdk, authSdk, firestoreSdk, auth, db };
       authSdk.onAuthStateChanged(auth, (user) => {
-        firebaseUser = user;
         if (!firstAuthState) {
           firstAuthState = true;
           firebaseAuthReadyResolve();
         }
+        const saved = readJson(keys.auth, null);
+        if (!user && saved && (saved.provider === "firebase" || saved.uid)) {
+          localStorage.removeItem(keys.auth);
+        }
         window.dispatchEvent(new CustomEvent("dukanpulse:authstatechange"));
       }, () => {
-        firebaseUser = null;
         if (!firstAuthState) {
           firstAuthState = true;
           firebaseAuthReadyResolve();
@@ -774,10 +836,21 @@
   ) {
     try {
       await withTimeout(firebaseInitialization, "firebase_init");
-      if (firebaseInitializationError && firebaseConfigValid && !isLocalPreview()) {
+      const localDemo = isLocalDemoSession();
+      if (firebaseInitializationError && firebaseConfigValid && !isLocalPreview() && !localDemo) {
         throw firebaseInitializationError;
       }
-      const action = isFirebaseLive() ? firebaseAction : localAction;
+      const action = isFirebaseLive() && !localDemo ? firebaseAction : localAction;
+      return await withTimeout(Promise.resolve().then(action), step, timeoutMs);
+    } catch (error) {
+      const normalized = normalizeOperationError(error, step);
+      reportOperationError(normalized.step, normalized);
+      throw normalized;
+    }
+  }
+
+  async function withLocalAdapter(action, step, timeoutMs = operationTimeoutMs) {
+    try {
       return await withTimeout(Promise.resolve().then(action), step, timeoutMs);
     } catch (error) {
       const normalized = normalizeOperationError(error, step);
@@ -790,11 +863,78 @@
     return firebase.firestoreSdk;
   }
 
+  /*
+   * Cached emails and session labels are display hints, never authentication.
+   * Every live write must be backed by Firebase's verified current user.
+   */
+  async function requireVerifiedAuth({ allowRedirectFallback = true } = {}) {
+    if (!firebase) throw apiError("ACCOUNT_REQUIRED");
+    if (allowRedirectFallback) {
+      await withTimeout(firebaseRedirectResult, "auth_restore", authTimeoutMs);
+      if (firebaseRedirectError) throw firebaseRedirectError;
+    }
+    if (typeof firebase.auth.authStateReady === "function") {
+      await withTimeout(
+        Promise.resolve().then(() => firebase.auth.authStateReady()),
+        "auth_restore",
+        authTimeoutMs
+      );
+    } else {
+      await withTimeout(firebaseAuthReady, "auth_restore", authTimeoutMs);
+    }
+    const user = firebase.auth.currentUser;
+    if (!user) throw apiError("ACCOUNT_REQUIRED");
+    return user;
+  }
+
+  function waitForAuthenticatedUser(timeoutMs) {
+    if (firebase && firebase.auth.currentUser) {
+      return Promise.resolve(firebase.auth.currentUser);
+    }
+    return new Promise((resolve, reject) => {
+      let unsubscribe = () => {};
+      const timer = window.setTimeout(() => {
+        unsubscribe();
+        resolve(null);
+      }, timeoutMs);
+      unsubscribe = firebase.authSdk.onAuthStateChanged(firebase.auth, (user) => {
+        if (!user) return;
+        window.clearTimeout(timer);
+        unsubscribe();
+        resolve(user);
+      }, (error) => {
+        window.clearTimeout(timer);
+        unsubscribe();
+        reject(error);
+      });
+    });
+  }
+
+  async function verifiedBatchCommit(batch) {
+    await requireVerifiedAuth();
+    return batch.commit();
+  }
+
+  async function verifiedSetDoc(...args) {
+    await requireVerifiedAuth();
+    return dbApi().setDoc(...args);
+  }
+
+  async function verifiedUpdateDoc(...args) {
+    await requireVerifiedAuth();
+    return dbApi().updateDoc(...args);
+  }
+
+  async function verifiedRunTransaction(callback) {
+    await requireVerifiedAuth();
+    return dbApi().runTransaction(firebase.db, callback);
+  }
+
   async function commitFirebaseWrites(writes) {
     for (let index = 0; index < writes.length; index += 450) {
       const batch = dbApi().writeBatch(firebase.db);
       writes.slice(index, index + 450).forEach((write) => write(batch));
-      await batch.commit();
+      await verifiedBatchCommit(batch);
     }
   }
 
@@ -828,8 +968,8 @@
     await firebaseRedirectResult;
     if (firebaseRedirectError) throw firebaseRedirectError;
     await firebaseAuthReady;
-    const user = firebase.auth.currentUser || firebaseUser;
-    if (!user) return null;
+    const user = firebase.auth.currentUser;
+    if (!user || !isGmailAddress(user.email)) return null;
     const fs = dbApi();
     const memberships = await fs.getDocs(fs.query(
       firebaseCollection("stallMembers"),
@@ -838,9 +978,10 @@
     if (memberships.empty) return null;
     const hint = readJson(keys.auth, null);
     const selected = memberships.docs.find((entry) =>
-      hint && hint.stallId === entry.data().stallId && hint.role === entry.data().role
+      hint && hint.stallId === entry.data().stallId
     ) || memberships.docs[0];
     const member = selected.data();
+    if (!["owner", "vendor"].includes(member.role) || member.uid !== user.uid) return null;
     const stallSnapshot = await fs.getDoc(firebaseRef("stalls", member.stallId));
     if (!stallSnapshot.exists()) return null;
     const profile = firebaseProfile(stallSnapshot);
@@ -849,19 +990,22 @@
       shopName: profile.shopName,
       stallId: profile.id,
       vendorName: member.vendorName || "",
-      email: String(user.email || member.email || "").trim().toLowerCase(),
-      accountName: String(user.displayName || member.accountName || "").trim(),
-      uid: user.uid
+      email: String(user.email || "").trim().toLowerCase(),
+      accountName: String(user.displayName || "").trim(),
+      uid: user.uid,
+      provider: "firebase"
     };
   }
 
   async function requireFirebaseMember(stallId) {
+    await requireVerifiedAuth();
     const session = await getFirebaseSession();
     if (!session || (stallId && session.stallId !== stallId)) throw apiError("SESSION_REQUIRED");
     return session;
   }
 
   async function requireFirebaseOwner(stallId) {
+    await requireVerifiedAuth();
     const session = await getFirebaseSession();
     if (!session || session.role !== "owner" || (stallId && session.stallId !== stallId)) {
       throw apiError("OWNER_ONLY");
@@ -984,7 +1128,7 @@
       markedSoldOut: existing.exists() ? Boolean(existing.data().markedSoldOut) : false,
       updatedAt: Date.now()
     };
-    await dbApi().setDoc(ref, data, { merge: true });
+    await verifiedSetDoc(ref, data, { merge: true });
     return getFirebaseAppState(session);
   }
 
@@ -992,7 +1136,7 @@
     const session = await requireFirebaseMember();
     if (!Number.isSafeInteger(stock) || stock < 0 || stock > maxStock) throw apiError("STOCK_LIMIT");
     const ref = firebaseRef("items", `${session.stallId}_${itemId}`);
-    await dbApi().runTransaction(firebase.db, async (transaction) => {
+    await verifiedRunTransaction(async (transaction) => {
       const snapshot = await transaction.get(ref);
       if (!snapshot.exists() || snapshot.data().deleted) throw apiError("ITEM_NOT_FOUND");
       transaction.update(ref, { stock, markedSoldOut, updatedAt: Date.now() });
@@ -1102,10 +1246,9 @@
       .sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
   }
 
-  async function createFirebaseStall({ shopName, passcode, locationNote, account }) {
-    if (!firebase.auth.currentUser && !firebaseUser) await firebaseAuthReady;
-    const user = firebase.auth.currentUser || firebaseUser;
-    if (!user) throw apiError("ACCOUNT_REQUIRED");
+  async function createFirebaseStall({ shopName, passcode, locationNote }) {
+    const user = await requireVerifiedAuth();
+    if (!isGmailAddress(user.email)) throw apiError("GMAIL_INVALID");
     const normalizedName = String(shopName || "").trim().replace(/\s+/g, " ");
     if (!normalizedName || normalizedName.length > 48) throw apiError("SHOP_NAME_INVALID");
     if (passcode && !/^\d{4}$/.test(passcode)) throw apiError("PASSCODE_INVALID");
@@ -1149,9 +1292,9 @@
       joinPin,
       locationNote: String(locationNote || "").trim().slice(0, 80),
       ownerPasscodeHash: passcodeHash,
-      ownerEmail: String(user.email || account && account.email || "").trim().toLowerCase(),
+      ownerEmail: user.email.trim().toLowerCase(),
       ownerUid: user.uid,
-      ownerName: String(user.displayName || account && account.name || "").trim().slice(0, 80),
+      ownerName: String(user.displayName || "").trim().slice(0, 80),
       createdAt: oldProfile ? Number(oldProfile.createdAt) || Date.now() : Date.now(),
       online: true
     };
@@ -1168,7 +1311,7 @@
     [...DUKAN_DATA.items].forEach((item) => {
       batch.set(firebaseRef("items", `${stallId}_${item.id}`), defaultFirebaseItem(item, stallId), { merge: true });
     });
-    await batch.commit();
+    await verifiedBatchCommit(batch);
     const resultProfile = { id: stallId, ...profile };
     const session = {
       role: "owner",
@@ -1177,16 +1320,16 @@
       vendorName: "",
       email: profile.ownerEmail,
       accountName: profile.ownerName,
-      uid: user.uid
+      uid: user.uid,
+      provider: "firebase"
     };
     writeJson(keys.auth, session);
     return { profile: resultProfile, session };
   }
 
   async function joinFirebaseStall({ shopName, vendorName, joinPin }) {
-    if (!firebase.auth.currentUser && !firebaseUser) await firebaseAuthReady;
-    const user = firebase.auth.currentUser || firebaseUser;
-    if (!user) throw apiError("ACCOUNT_REQUIRED");
+    const user = await requireVerifiedAuth();
+    if (!isGmailAddress(user.email)) throw apiError("GMAIL_INVALID");
     const normalizedName = normalizeStallName(shopName);
     const fs = dbApi();
     const result = await fs.getDocs(fs.query(
@@ -1208,9 +1351,10 @@
       vendorName: name,
       email: String(user.email || "").trim().toLowerCase(),
       accountName: String(user.displayName || "").trim(),
-      uid: user.uid
+      uid: user.uid,
+      provider: "firebase"
     };
-    await fs.setDoc(firebaseRef("stallMembers", firebaseMemberId(stall.id, user.uid)), {
+    await verifiedSetDoc(firebaseRef("stallMembers", firebaseMemberId(stall.id, user.uid)), {
       stallId: stall.id,
       uid: user.uid,
       role: "vendor",
@@ -1231,9 +1375,20 @@
       return reportOperationError(step, error);
     },
 
+    async requireVerifiedAuth(options) {
+      await withTimeout(firebaseInitialization, "firebase_init", authTimeoutMs);
+      const user = await requireVerifiedAuth(options);
+      return {
+        uid: user.uid,
+        email: String(user.email || "").trim().toLowerCase(),
+        displayName: String(user.displayName || "").trim()
+      };
+    },
+
     async initializeGoogleIdentity() {
       await withTimeout(firebaseInitialization, "auth");
-      if (firebaseInitializationError && firebaseConfigValid && !isLocalPreview()) {
+      if (firebaseInitializationError && firebaseConfigValid && !isLocalPreview() &&
+          !isLocalDemoSession()) {
         throw firebaseInitializationError;
       }
       if (!isFirebaseLive()) initializeGoogleIdentity();
@@ -1241,11 +1396,7 @@
 
     async signInWithGoogle(demoAccount) {
       if (demoAccount && demoAccount.email) {
-        return withBackend(
-          () => localMockAdapter.signInWithGoogle(demoAccount),
-          () => localMockAdapter.signInWithGoogle(demoAccount),
-          "auth"
-        );
+        return withLocalAdapter(() => localMockAdapter.signInWithGoogle(demoAccount), "auth");
       }
       return withBackend(async () => {
         const provider = new firebase.authSdk.GoogleAuthProvider();
@@ -1260,7 +1411,10 @@
           firebaseRedirectError = null;
         } catch (error) {
           if (!shouldFallbackToRedirect(error)) throw error;
-          const restoredUser = firebase.auth.currentUser || firebaseUser;
+          let restoredUser = firebase.auth.currentUser;
+          if (!restoredUser) {
+            restoredUser = await waitForAuthenticatedUser(5000);
+          }
           if (restoredUser && isGmailAddress(restoredUser.email)) {
             firebaseRedirectError = null;
             return {
@@ -1276,7 +1430,14 @@
           );
           return { redirecting: true, provider: "firebase" };
         }
-        const user = result.user;
+        let user;
+        try {
+          user = await requireVerifiedAuth({ allowRedirectFallback: false });
+        } catch (error) {
+          if (error.code !== "ACCOUNT_REQUIRED") throw error;
+          await waitForAuthenticatedUser(5000);
+          user = await requireVerifiedAuth({ allowRedirectFallback: false });
+        }
         if (!isGmailAddress(user.email)) {
           await firebase.authSdk.signOut(firebase.auth);
           throw apiError("GMAIL_INVALID");
@@ -1310,8 +1471,8 @@
         await firebaseRedirectResult;
         if (firebaseRedirectError) throw firebaseRedirectError;
         await firebaseAuthReady;
-        const user = firebase.auth.currentUser || firebaseUser;
-        return user ? {
+        const user = firebase.auth.currentUser;
+        return user && isGmailAddress(user.email) ? {
           email: String(user.email || "").trim().toLowerCase(),
           name: String(user.displayName || "").trim(),
           uid: user.uid,
@@ -1325,17 +1486,18 @@
         await this.signOut();
         return null;
       }
+      if (session.provider === "local-demo") {
+        return withLocalAdapter(() => localMockAdapter.saveSession(session), "redirect");
+      }
       return withBackend(async () => {
-        const user = firebase.auth.currentUser || firebaseUser;
-        if (!user || session.uid && session.uid !== user.uid ||
+        const user = await requireVerifiedAuth();
+        if (session.uid && session.uid !== user.uid ||
             String(session.email || "").toLowerCase() !== String(user.email || "").toLowerCase()) {
           throw apiError("SESSION_INVALID");
         }
-        const current = {
-          ...session,
-          uid: user.uid,
-          email: String(user.email || session.email).trim().toLowerCase()
-        };
+        const current = await getFirebaseSession();
+        if (!current || current.uid !== user.uid || current.stallId !== session.stallId ||
+            current.role !== session.role) throw apiError("SESSION_INVALID");
         writeJson(keys.auth, current);
         return current;
       }, () => localMockAdapter.saveSession(session), "redirect");
@@ -1356,10 +1518,16 @@
     },
 
     async createStall(input) {
+      if (input && input.account && input.account.provider === "local-demo") {
+        return withLocalAdapter(() => localMockAdapter.createStall(input), "stall_doc");
+      }
       return withBackend(() => createFirebaseStall(input), () => localMockAdapter.createStall(input), "stall_doc");
     },
 
     async joinStallWithPin(input) {
+      if (input && input.account && input.account.provider === "local-demo") {
+        return withLocalAdapter(() => localMockAdapter.joinStallWithPin(input), "stall_member");
+      }
       return withBackend(() => joinFirebaseStall(input), () => localMockAdapter.joinStallWithPin(input), "stall_member");
     },
 
@@ -1374,7 +1542,7 @@
         }
         const stalls = await this.getStalls();
         const joinPin = makeUniquePin(stalls, stallId);
-        await dbApi().updateDoc(ref, { joinPin, updatedAt: Date.now() });
+        await verifiedUpdateDoc(ref, { joinPin, updatedAt: Date.now() });
         return { ...firebaseProfile(await dbApi().getDoc(ref)), joinPin };
       }, () => localMockAdapter.regenerateJoinPin(stallId, ownerEmail), "stall_doc");
     },
@@ -1410,7 +1578,7 @@
     async removeItem(itemId, snapshot) {
       return withBackend(async () => {
         const session = await requireFirebaseOwner();
-        await dbApi().updateDoc(firebaseRef("items", `${session.stallId}_${itemId}`), {
+        await verifiedUpdateDoc(firebaseRef("items", `${session.stallId}_${itemId}`), {
           deleted: true,
           updatedAt: Date.now()
         });
@@ -1435,7 +1603,7 @@
         const itemRef = firebaseRef("items", `${session.stallId}_${itemId}`);
         const saleRef = fs.doc(firebaseCollection("salesLogs"));
         const at = Date.now();
-        await fs.runTransaction(firebase.db, async (transaction) => {
+        await verifiedRunTransaction(async (transaction) => {
           const itemSnapshot = await transaction.get(itemRef);
           if (!itemSnapshot.exists() || itemSnapshot.data().deleted ||
               Number(itemSnapshot.data().stock) <= 0) throw apiError("ITEM_UNAVAILABLE");
@@ -1505,7 +1673,7 @@
         for (let index = 0; index < writes.length; index += 450) {
           const batch = fs.writeBatch(firebase.db);
           writes.slice(index, index + 450).forEach((write) => write(batch));
-          await batch.commit();
+          await verifiedBatchCommit(batch);
         }
         return getFirebaseAppState(session);
       }, () => localMockAdapter.resetDay(snapshot, items), "reset_day");
@@ -1514,7 +1682,7 @@
     async setOnline(online, snapshot) {
       return withBackend(async () => {
         const session = await requireFirebaseMember();
-        await dbApi().updateDoc(firebaseRef("stalls", session.stallId), { online: Boolean(online) });
+        await verifiedUpdateDoc(firebaseRef("stalls", session.stallId), { online: Boolean(online) });
         return getFirebaseAppState(session);
       }, () => localMockAdapter.setOnline(online, snapshot), "stall_write");
     },
@@ -1524,6 +1692,18 @@
         const store = await localMockAdapter.getCapitalStore();
         return store[stallId] || { khata: [], expenses: [], drawers: {}, loanTracker: null, ownerApplication: null };
       });
+    },
+
+    async recordWastage(input) {
+      return withBackend(async () => {
+        const session = await requireFirebaseMember();
+        const record = createWastageRecord(input, session);
+        await verifiedSetDoc(firebaseRef("expenses", `${session.stallId}_${record.id}`), {
+          ...record,
+          uid: session.uid
+        });
+        return record;
+      }, () => localMockAdapter.recordWastage(input), "wastage_write");
     },
 
     async getCapitalStore() {
@@ -1567,7 +1747,7 @@
           status: "pending"
         };
         const ref = firebaseRef("loanRequests", request.id || dbApi().doc(firebaseCollection("loanRequests")).id);
-        await dbApi().setDoc(ref, data);
+        await verifiedSetDoc(ref, data);
         return { ...data, id: ref.id };
       }, () => localMockAdapter.submitLoanRequest(stallId, request), "loan_submit");
     },
@@ -1580,7 +1760,7 @@
             String(ownerNote || "").trim().length > 240) throw apiError("REVIEW_INPUT_INVALID");
         const ref = firebaseRef("loanRequests", requestId);
         let reviewed;
-        await dbApi().runTransaction(firebase.db, async (transaction) => {
+        await verifiedRunTransaction(async (transaction) => {
           const requestSnapshot = await transaction.get(ref);
           if (!requestSnapshot.exists()) throw apiError("LOAN_REQUEST_NOT_PENDING");
           const request = requestSnapshot.data();
@@ -1616,7 +1796,7 @@
         const now = Date.now();
         unreadPending.forEach((request) =>
           batch.update(firebaseRef("loanRequests", request.id), { ownerReadAt: now }));
-        await batch.commit();
+        await verifiedBatchCommit(batch);
         return getFirebaseLoanRequests(stallId);
       }, () => localMockAdapter.markLoanRequestsRead(stallId));
     },

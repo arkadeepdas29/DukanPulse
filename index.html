@@ -195,6 +195,9 @@
       </div>
       <div class="product-grid" id="product-grid" aria-label="Menu items" data-i18n-aria="ariaMenu"></div>
       <p class="counter-footnote"><span aria-hidden="true">✦</span> <span data-i18n="tapHint">Tap an item to add one sale</span></p>
+      <button class="wastage-trigger" id="wastage-open" type="button">
+        <span aria-hidden="true">−</span><span data-i18n="wastageTrigger">Log wastage</span>
+      </button>
       <div class="catalog-actions" role="group" aria-label="Catalog actions">
         <button class="catalog-add-button" id="add-item-open" type="button"><span aria-hidden="true">＋</span><span data-i18n="addItem">Add Item</span></button>
         <button class="catalog-remove-button" id="remove-item-toggle" type="button" aria-pressed="false"><span aria-hidden="true">−</span><span data-i18n="removeItem">Remove Item</span></button>
@@ -242,6 +245,11 @@
           <span class="metric-label"><span aria-hidden="true">↗</span><span data-i18n="totalOrders">Total orders</span></span>
           <strong id="summary-orders">0</strong>
           <small data-i18n="itemsSold">Items sold today</small>
+        </article>
+        <article class="metric-card metric-net">
+          <span class="metric-label"><span aria-hidden="true">−</span><span data-i18n="netProfit">Net profit</span></span>
+          <strong id="summary-net">₹0</strong>
+          <small data-i18n="afterCosts">Revenue minus item costs, expenses and wastage</small>
         </article>
       </div>
       <article class="panel attention-panel">
@@ -395,6 +403,34 @@
       <div class="item-form-actions">
         <button class="modal-secondary" id="item-modal-cancel" type="button" data-i18n="cancel">Cancel</button>
         <button class="modal-primary" type="submit" data-i18n="saveItem">Save Item</button>
+      </div>
+    </form>
+  </div>
+  <div class="modal-backdrop" id="wastage-modal" hidden>
+    <form class="modal-card item-modal-card wastage-modal-card" id="wastage-form" role="dialog" aria-modal="true" aria-labelledby="wastage-title" aria-describedby="wastage-description">
+      <button class="modal-close" id="wastage-close" type="button" aria-label="Close dialog" data-i18n-aria="ariaCloseDialog">×</button>
+      <p class="eyebrow modal-eyebrow" data-i18n="wastageEyebrow">STOCK LOSS</p>
+      <h2 id="wastage-title" data-i18n="wastageTitle">Log food or stock wastage</h2>
+      <p class="modal-description" id="wastage-description" data-i18n="wastageDescription">Tag spoiled, unsold, or damaged items. The amount is deducted from net profit.</p>
+      <div class="item-form-grid">
+        <label class="item-form-field item-form-wide"><span data-i18n="wastageCategory">Reason</span>
+          <select name="category" required>
+            <option value="spoilage" data-i18n="wastageSpoilage">Spoilage</option>
+            <option value="unsold" data-i18n="wastageUnsold">Unsold</option>
+            <option value="damaged" data-i18n="wastageDamaged">Damaged stock</option>
+            <option value="other" data-i18n="wastageOther">Other</option>
+          </select>
+        </label>
+        <label class="item-form-field item-form-wide"><span data-i18n="wastageItem">Item (optional)</span>
+          <select name="itemId" id="wastage-item"><option value="" data-i18n="wastageNoItem">Not linked to an item</option></select>
+        </label>
+        <label class="item-form-field"><span data-i18n="wastageQuantity">Quantity (optional)</span><input name="quantity" type="number" min="0.001" max="1000000" step="any" inputmode="decimal"></label>
+        <label class="item-form-field"><span data-i18n="wastageAmount">Estimated loss (₹)</span><input name="amount" type="number" min="0" max="100000000" step="0.01" inputmode="decimal" required></label>
+        <label class="item-form-field item-form-wide"><span data-i18n="wastageNote">Note (optional)</span><input name="note" type="text" maxlength="160"></label>
+      </div>
+      <div class="item-form-actions">
+        <button class="modal-secondary" id="wastage-cancel" type="button" data-i18n="cancel">Cancel</button>
+        <button class="modal-primary" type="submit" data-i18n="wastageSave">Save wastage</button>
       </div>
     </form>
   </div>
